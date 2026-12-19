@@ -1,0 +1,74 @@
+25:sentiment_analyzer = None
+34:    sentiment_analyzer = None
+36:# ISL detection configuration
+43:ISL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+45:cap = None
+46:current_prediction = "Prediction: None"
+49:last_prediction = None
+65:# Feedback rules for ISL letters
+92:# ISL configuration
+102:def text_to_isl_images(text):
+104:    images = []
+107:            images.append(np.ones((TARGET_SIZE, TARGET_SIZE, 3), dtype=np.uint8) * 255)
+109:        if char not in ISL_LABELS:
+112:        if not os.path.exists(folder):
+113:            logger.warning(f"Folder not found: {folder}")
+116:            (f for f in os.listdir(folder) if not f.startswith('.') and os.path.isfile(os.path.join(folder, f))),
+117:            None
+119:        if not first_image_file:
+120:            logger.warning(f"No valid image in folder: {folder}")
+124:        if img is None:
+130:        images.append(img)
+131:    return images
+145:def generate_isl_image(text):
+146:    isl_images = text_to_isl_images(text)
+147:    if not isl_images:
+148:        logger.warning(f"No ISL images generated for text: {text}")
+149:        return None
+150:    lines = chunk_list(isl_images, MAX_CHARS_PER_LINE)
+161:    output_dir = os.path.join('static', 'isl_output')
+163:    output_file = f"isl_{uuid.uuid4().hex}.png"
+176:    skin_pixels = cv2.countNonZero(mask)
+187:    if cap is None:
+189:        if not cap.isOpened():
+197:            if cap is None or not cap.isOpened():
+200:            if not ret:
+223:                    current_pred = ISL_LABELS[predicted_class]
+239:                    last_prediction = None
+243:                current_prediction = "Prediction: No Hand Detected"
+244:                last_prediction = None
+245:                logger.info("No hand detected")
+246:        cv2.putText(frame, "Show ISL sign in the green box", (50, height - 50), 
+258:@app.route('/isl_detection')
+259:def isl_detection():
+262:@app.route('/speech_to_isl')
+263:def speech_to_isl():
+264:    return render_template('speech_to_isl.html')
+266:@app.route('/text_to_isl')
+267:def text_to_isl():
+268:    return render_template('text_to_isl.html')
+285:        current_pred = current_prediction.split(': ')[1][0] if 'Prediction: ' in current_prediction and current_prediction.split(': ')[1][0] in ISL_LABELS else ''
+289:            'confidence': float(current_prediction.split('(')[1].split('%')[0]) if 'Prediction: No Hand' not in current_prediction and 'Low Confidence' not in current_prediction else 0,
+307:        if cap is not None and cap.isOpened():
+309:            cap = None
+317:    if not text:
+318:        return jsonify({'error': 'No text provided'}), 400
+320:    if not any(ch.isalnum() for ch in cleaned_text):
+321:        return jsonify({'error': 'No valid letters found'}), 400
+322:    output_file = generate_isl_image(cleaned_text)
+324:        return jsonify({'text': cleaned_text, 'image': f'/static/isl_output/{output_file}'})
+325:    return jsonify({'error': 'No valid ISL images generated'}), 400
+331:    if not text:
+332:        return jsonify({'error': 'No text provided'}), 400
+334:    if not any(ch.isalnum() for ch in cleaned_text):
+335:        return jsonify({'error': 'No valid letters found'}), 400
+336:    output_file = generate_isl_image(cleaned_text)
+338:        return jsonify({'text': cleaned_text, 'image': f'/static/isl_output/{output_file}'})
+339:    return jsonify({'error': 'No valid ISL images generated'}), 400
+344:    if not feedback:
+345:        return jsonify({'error': 'No feedback provided'}), 400
+346:    sentiment_label = 'Unknown'
+359:            sentiment_label = 'Unknown'
+394:        current_pred = current_prediction.split(': ')[1][0] if 'Prediction: ' in current_prediction and current_prediction.split(': ')[1][0] in ISL_LABELS else ''
+395:        confidence = float(current_prediction.split('(')[1].split('%')[0]) if 'Prediction: No Hand' not in current_prediction and 'Low Confidence' not in current_prediction else 0
+407:        feedback = 'No hand detected. Show your hand in the green box.'
